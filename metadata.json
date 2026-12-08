@@ -1,0 +1,6 @@
+{
+  "name": "名人跨時空對話 APP",
+  "description": "國小歷史與社會領域多模態教學 APP：穿越時空採訪馬斯克（Elon Reeve Musk），透過 Gemini 對話、圖片探索與語音朗讀，探索太空計劃、科技知識與改變人類未來的夢想。",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
