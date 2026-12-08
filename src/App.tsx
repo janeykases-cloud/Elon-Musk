@@ -25,7 +25,6 @@ const DEFAULT_SETTINGS: ClassroomSettings = {
   fontScale: "standard",
   autoPlayVoice: false,
   playbackRate: 1.0,
-  voiceName: "Charon",
 };
 
 function loadInitialSettings(): ClassroomSettings {
@@ -50,10 +49,6 @@ function loadInitialSettings(): ClassroomSettings {
         parsed.playbackRate === 1.15
           ? parsed.playbackRate
           : DEFAULT_SETTINGS.playbackRate,
-      voiceName:
-        parsed.voiceName === "Charon" || parsed.voiceName === "Fenrir"
-          ? parsed.voiceName
-          : DEFAULT_SETTINGS.voiceName,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -87,7 +82,6 @@ export default function App() {
   const [hasExported, setHasExported] = useState(false);
 
   const speech = useSpeechPlayer({
-    voiceName: settings.voiceName,
     playbackRate: settings.playbackRate,
   });
 

@@ -1,3 +1,10 @@
+export const greetingText = "嗨！來自未來教室的小小記者，歡迎連線到我的太空任務中心。我是伊隆・馬斯克！\n\n小時候我常常抱著百科全書和科幻小說，心想：「人類總有一天要飛向星星，也要把地球變得更乾淨。」今天這場跨時空採訪，無論你想聊可回收火箭、火星城市、電動車科技，還是怎麼把瘋狂的夢想一步步做出來，我都非常樂意跟你分享！\n\n你可以點選上方的提問靈感，或是直接用打字、語音來問我第一個問題喔！";
+const imageIntro = "這張圖看起來可能和這個主題有關。你可以說說哪一個細節最重要。\n\n";
+const followUpIntro = "我們接著想一想剛才的問題。\n\n";
+const followUpReply = "試著再縮小範圍。你想問做法、遇到的難題，還是科技對生活的影響？";
+const imageFallback = "我看到了你的附圖。你願意用一句話介紹它想解決什麼問題嗎？可以問火箭怎麼降落，或是太陽能電池怎麼儲電。";
+const textFallback = "我們一起把採訪問題說得更具體吧！你想知道馬斯克的哪一項科技計畫，或他怎麼把想法變成實驗？可以先從下面選一題，再想自己的追問。";
+
 const entries = [
   [
     "crop",
@@ -193,20 +200,37 @@ export function makeReply(text, context = "", image = {}) {
   if (!item) {
     return {
       reply: image.present
-        ? "我看到了你的附圖。你願意用一句話介紹它想解決什麼問題嗎？可以問火箭怎麼降落，或是太陽能電池怎麼儲電。"
-        : "我們一起把採訪問題說得更具體吧！你想知道馬斯克的哪一項科技計畫，或他怎麼把想法變成實驗？可以先從下面選一題，再想自己的追問。",
+        ? imageFallback
+        : textFallback,
       topicCategory: "夢想與理念",
       followUpSuggestions: starterQuestions,
     };
   }
 
   const introduction = image.topic === item[0]
-    ? "這張圖看起來可能和這個主題有關。你可以說說哪一個細節最重要。\n\n"
-    : contextUsed ? "我們接著想一想剛才的問題。\n\n" : "";
-  const reply = contextUsed ? introduction + "試著再縮小範圍。你想問做法、遇到的難題，還是科技對生活的影響？" : introduction + item[4];
+    ? imageIntro
+    : contextUsed ? followUpIntro : "";
+  const reply = contextUsed ? introduction + followUpReply : introduction + item[4];
   return {
     reply,
     topicCategory: item[1],
     followUpSuggestions: item[5].map((id) => entries.find((entry) => entry[0] === id)[2]),
   };
+}
+
+export const classroomSpeechLines = [
+  ["greeting", greetingText],
+  ["follow-up", followUpIntro + followUpReply],
+  ["image-fallback", imageFallback],
+  ["text-fallback", textFallback],
+  ...entries.flatMap(([id, , , , reply]) => [
+    [id, reply],
+    [`image-${id}`, imageIntro + reply],
+  ]),
+];
+
+const speechIds = new Map(classroomSpeechLines.map(([id, line]) => [line, id]));
+
+export function classroomSpeechId(text) {
+  return speechIds.get(text);
 }

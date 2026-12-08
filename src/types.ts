@@ -4,13 +4,11 @@ export type ActiveView = "interview" | "guide" | "notes";
 
 export type FontScale = "standard" | "large" | "xlarge";
 
-export type VoiceOption = "Charon" | "Fenrir";
 
 export interface ClassroomSettings {
   fontScale: FontScale;
   autoPlayVoice: boolean;
   playbackRate: number;
-  voiceName: VoiceOption;
 }
 
 export interface AttachedImage {

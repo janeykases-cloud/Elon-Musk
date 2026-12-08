@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { ShieldCheck, Volume2, X } from "lucide-react";
-import type { ClassroomSettings, FontScale, VoiceOption } from "../types";
+import type { ClassroomSettings, FontScale } from "../types";
 
 interface ClassroomSettingsModalProps {
   isOpen: boolean;
@@ -19,11 +19,6 @@ const SPEED_OPTIONS: Array<{ value: number; label: string }> = [
   { value: 0.85, label: "0.85x 慢速學習" },
   { value: 1.0, label: "1.0x 標準語速" },
   { value: 1.15, label: "1.15x 流暢語速" },
-];
-
-const VOICE_OPTIONS: Array<{ value: VoiceOption; label: string; desc: string }> = [
-  { value: "Charon", label: "沉穩導師聲線", desc: "溫和清晰，適合國小課堂朗讀" },
-  { value: "Fenrir", label: "熱血探索聲線", desc: "充滿活力，適合太空冒險情境" },
 ];
 
 export function ClassroomSettingsModal({
@@ -149,31 +144,6 @@ export function ClassroomSettingsModal({
             </div>
           </div>
 
-          {/* Voice Style */}
-          <div className="space-y-2.5 border-t border-[#1A2945] pt-5">
-            <p className="text-sm font-semibold text-slate-100">馬斯克語音風格</p>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {VOICE_OPTIONS.map((opt) => {
-                const active = settings.voiceName === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => onUpdateSettings({ voiceName: opt.value })}
-                    className={`rounded-xl border px-4 py-3 text-left transition-colors ${
-                      active
-                        ? "border-sky-400 bg-sky-500/20"
-                        : "border-[#243759] bg-[#111C33] hover:border-sky-400/50"
-                    }`}
-                  >
-                    <p className="text-sm font-semibold text-slate-100">{opt.label}</p>
-                    <p className="mt-0.5 text-xs text-slate-400">{opt.desc}</p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
           {/* Server-Managed AI & Privacy Info */}
           <div className="rounded-xl border border-[#1E2E4D] bg-[#091020] p-4">
             <div className="flex items-start gap-2.5">
@@ -181,7 +151,7 @@ export function ClassroomSettingsModal({
               <div className="space-y-1 text-xs leading-relaxed text-slate-300">
                 <p className="font-semibold text-slate-100">安全連線與課堂隱私保護</p>
                 <p>
-                  提問依課程知識庫回覆。錄音和附圖的辨識均在你的裝置上完成，首次使用會下載模型。朗讀使用系統的離線中文語音。
+                  提問依課程知識庫回覆。錄音和附圖的辨識均在你的裝置上完成，首次使用會下載模型。開場白和課程回覆使用同一個中文男聲朗讀。
                 </p>
               </div>
             </div>

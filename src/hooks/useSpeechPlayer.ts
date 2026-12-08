@@ -1,35 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { VoiceOption } from "../types";
+import { classroomSpeechId } from "../data/classroomReplies";
 
-interface UseSpeechPlayerOptions {
-  voiceName: VoiceOption;
-  playbackRate: number;
-}
-
-export function useSpeechPlayer({ voiceName, playbackRate }: UseSpeechPlayerOptions) {
+export function useSpeechPlayer({ playbackRate }: { playbackRate: number }) {
+  const [loadingId, setLoadingId] = useState<string | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [hasPlayedOnce, setHasPlayedOnce] = useState(false);
-  const active = useRef<SpeechSynthesisUtterance | null>(null);
+  const active = useRef<HTMLAudioElement | null>(null);
 
   const stop = useCallback(() => {
-    if (active.current) {
-      active.current = null;
-      window.speechSynthesis.cancel();
-    }
+    const audio = active.current;
+    active.current = null;
+    audio?.pause();
+    setLoadingId(null);
     setPlayingId(null);
     setProgress(0);
   }, []);
 
   useEffect(() => {
-    window.speechSynthesis?.getVoices();
-    return () => {
-      if (active.current) {
-        active.current = null;
-        window.speechSynthesis.cancel();
-      }
-    };
+    if (active.current) active.current.playbackRate = playbackRate;
+  }, [playbackRate]);
+
+  useEffect(() => () => {
+    active.current?.pause();
+    active.current = null;
   }, []);
 
   const clearCache = useCallback(() => {
@@ -38,47 +33,53 @@ export function useSpeechPlayer({ voiceName, playbackRate }: UseSpeechPlayerOpti
     setHasPlayedOnce(false);
   }, [stop]);
 
-  const toggleSpeak = useCallback((messageId: string, text: string) => {
-    const wasPlaying = playingId === messageId;
+  const toggleSpeak = useCallback(async (messageId: string, text: string) => {
+    const wasActive = playingId === messageId || loadingId === messageId;
     stop();
     setErrorMessage(null);
-    if (wasPlaying) return;
+    if (wasActive) return;
 
-    const synthesis = window.speechSynthesis;
-    const voices = synthesis?.getVoices().filter((voice) => voice.localService) ?? [];
-    const voice = voices.find((item) => /^zh[-_]tw$/i.test(item.lang))
-      ?? voices.find((item) => /^zh\b/i.test(item.lang));
-    if (!voice) {
-      setErrorMessage("這部裝置目前沒有可用的離線中文語音。你可以先閱讀文字，或請老師協助啟用系統中文語音。");
+    const clip = classroomSpeechId(text);
+    if (!clip) {
+      setErrorMessage("這則回覆沒有朗讀音檔，可以閱讀畫面上的文字。");
       return;
     }
 
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.voice = voice;
-    utterance.lang = voice.lang;
-    utterance.rate = playbackRate;
-    utterance.pitch = voiceName === "Fenrir" ? 1.14 : 0.95;
-    active.current = utterance;
-    setPlayingId(messageId);
-    utterance.onstart = () => {
-      if (active.current === utterance) setHasPlayedOnce(true);
+    const audio = new Audio(`${import.meta.env.BASE_URL}voice/${clip}.mp3`);
+    audio.playbackRate = playbackRate;
+    active.current = audio;
+    setLoadingId(messageId);
+
+    audio.onplaying = () => {
+      if (active.current !== audio) return;
+      setLoadingId(null);
+      setPlayingId(messageId);
+      setHasPlayedOnce(true);
     };
-    utterance.onboundary = ({ charIndex }) => {
-      if (active.current === utterance) setProgress(charIndex / text.length);
+    audio.ontimeupdate = () => {
+      if (active.current === audio && Number.isFinite(audio.duration) && audio.duration > 0) {
+        setProgress(audio.currentTime / audio.duration);
+      }
     };
-    utterance.onend = () => {
-      if (active.current === utterance) stop();
+    audio.onended = () => {
+      if (active.current === audio) stop();
     };
-    utterance.onerror = () => {
-      if (active.current !== utterance) return;
+    audio.onerror = () => {
+      if (active.current !== audio) return;
       stop();
-      setErrorMessage("裝置無法開始朗讀。請再點一次「語音朗讀」，或使用畫面上的文字。");
+      setErrorMessage("朗讀暫時載入失敗，請再試一次。");
     };
-    synthesis.speak(utterance);
-  }, [playbackRate, playingId, stop, voiceName]);
+    try {
+      await audio.play();
+    } catch {
+      if (active.current !== audio) return;
+      stop();
+      setErrorMessage("請再按一下朗讀按鈕，讓瀏覽器播放音檔。");
+    }
+  }, [loadingId, playbackRate, playingId, stop]);
 
   return {
-    loadingId: null,
+    loadingId,
     playingId,
     progress,
     errorMessage,

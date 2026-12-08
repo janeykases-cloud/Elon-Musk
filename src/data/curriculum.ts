@@ -1,4 +1,5 @@
 import type { InterviewMessage, StarterPrompt, TopicCategory } from "../types";
+import { greetingText } from "./classroomReplies";
 
 import portraitUrl from "../assets/images/musk_rocket_planets_1796712288664.jpg?url";
 import backdropUrl from "../assets/images/mars_mission_backdrop_1796711213407.jpg?url";
@@ -16,7 +17,7 @@ export const TOPIC_CATEGORIES: TopicCategory[] = [
 export const INITIAL_GREETING_MESSAGE: InterviewMessage = {
   id: "musk-greeting-0",
   role: "musk",
-  text: "嗨！來自未來教室的小小記者，歡迎連線到我的太空任務中心。我是伊隆・馬斯克！\n\n小時候我常常抱著百科全書和科幻小說，心想：「人類總有一天要飛向星星，也要把地球變得更乾淨。」今天這場跨時空採訪，無論你想聊可回收火箭、火星城市、電動車科技，還是怎麼把瘋狂的夢想一步步做出來，我都非常樂意跟你分享！\n\n你可以點選上方的提問靈感，或是直接用打字、語音來問我第一個問題喔！",
+  text: greetingText,
   timestamp: "開場連線",
   topicCategory: "夢想與理念",
   followUpSuggestions: [
