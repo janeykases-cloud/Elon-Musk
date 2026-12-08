@@ -124,7 +124,7 @@ export function MissionGuideView({
             <ul className="mt-4 space-y-3 text-sm leading-relaxed text-slate-300">
               <li>所有回覆皆溫和正向，符合中小學教育倫理與課堂引導原則。</li>
               <li>若提問涉及個人隱私或無關八卦，馬斯克會以幽默友善的方式將焦點拉回科技與夢想。</li>
-              <li>學生上傳的畫作圖片或錄音僅於當次對話即時分析，不會被公開或長期留存。</li>
+              <li>提問、畫作與錄音留在你使用的裝置。辨識前可能需要下載模型，文字提問可以直接使用。</li>
             </ul>
           </div>
         </div>

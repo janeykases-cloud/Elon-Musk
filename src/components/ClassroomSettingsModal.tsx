@@ -181,7 +181,7 @@ export function ClassroomSettingsModal({
               <div className="space-y-1 text-xs leading-relaxed text-slate-300">
                 <p className="font-semibold text-slate-100">安全連線與課堂隱私保護</p>
                 <p>
-                  本 APP 的 Gemini 對話與語音朗讀服務已由後端系統環境安全自動連線，課堂中不需學生手動輸入金鑰。所有學生上傳的圖片與錄音僅用於當次分析，不會公開或留存。
+                  提問依課程知識庫回覆。錄音和附圖的辨識均在你的裝置上完成，首次使用會下載模型。朗讀使用系統的離線中文語音。
                 </p>
               </div>
             </div>

@@ -1,7 +1,10 @@
 import type { InterviewMessage, StarterPrompt, TopicCategory } from "../types";
 
-export const MUSK_PORTRAIT_URL = "/src/assets/images/musk_rocket_planets_1796712288664.jpg";
-export const MARS_BACKDROP_URL = "/src/assets/images/mars_mission_backdrop_1796711213407.jpg";
+import portraitUrl from "../assets/images/musk_rocket_planets_1796712288664.jpg?url";
+import backdropUrl from "../assets/images/mars_mission_backdrop_1796711213407.jpg?url";
+
+export const MUSK_PORTRAIT_URL = portraitUrl;
+export const MARS_BACKDROP_URL = backdropUrl;
 
 export const TOPIC_CATEGORIES: TopicCategory[] = [
   "上太空計劃",

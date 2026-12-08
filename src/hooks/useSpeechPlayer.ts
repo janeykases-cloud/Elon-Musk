@@ -7,173 +7,78 @@ interface UseSpeechPlayerOptions {
 }
 
 export function useSpeechPlayer({ voiceName, playbackRate }: UseSpeechPlayerOptions) {
-  const [loadingId, setLoadingId] = useState<string | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
-  const [progress, setProgress] = useState<number>(0);
+  const [progress, setProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [hasPlayedOnce, setHasPlayedOnce] = useState<boolean>(false);
-
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const cacheRef = useRef<Map<string, string>>(new Map());
-  const activeRequestRef = useRef<number>(0);
+  const [hasPlayedOnce, setHasPlayedOnce] = useState(false);
+  const active = useRef<SpeechSynthesisUtterance | null>(null);
 
   const stop = useCallback(() => {
-    activeRequestRef.current += 1;
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-      audioRef.current = null;
+    if (active.current) {
+      active.current = null;
+      window.speechSynthesis.cancel();
     }
-    setLoadingId(null);
     setPlayingId(null);
     setProgress(0);
   }, []);
 
-  // Sync playbackRate immediately when user adjusts speed in settings
   useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.playbackRate = playbackRate;
-    }
-  }, [playbackRate]);
-
-  // Revoke object URLs on unmount
-  useEffect(() => {
+    window.speechSynthesis?.getVoices();
     return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
+      if (active.current) {
+        active.current = null;
+        window.speechSynthesis.cancel();
       }
-      cacheRef.current.forEach((url) => URL.revokeObjectURL(url));
-      cacheRef.current.clear();
     };
   }, []);
 
   const clearCache = useCallback(() => {
     stop();
-    cacheRef.current.forEach((url) => URL.revokeObjectURL(url));
-    cacheRef.current.clear();
     setErrorMessage(null);
+    setHasPlayedOnce(false);
   }, [stop]);
 
-  const playAudioUrl = useCallback(
-    (messageId: string, objectUrl: string, requestId: number) => {
-      if (activeRequestRef.current !== requestId) {
-        return;
-      }
-      const audio = new Audio(objectUrl);
-      audio.playbackRate = playbackRate;
-      audioRef.current = audio;
+  const toggleSpeak = useCallback((messageId: string, text: string) => {
+    const wasPlaying = playingId === messageId;
+    stop();
+    setErrorMessage(null);
+    if (wasPlaying) return;
 
-      audio.ontimeupdate = () => {
-        if (audio.duration && Number.isFinite(audio.duration)) {
-          setProgress(Math.min(1, audio.currentTime / audio.duration));
-        }
-      };
+    const synthesis = window.speechSynthesis;
+    const voices = synthesis?.getVoices().filter((voice) => voice.localService) ?? [];
+    const voice = voices.find((item) => /^zh[-_]tw$/i.test(item.lang))
+      ?? voices.find((item) => /^zh\b/i.test(item.lang));
+    if (!voice) {
+      setErrorMessage("這部裝置目前沒有可用的離線中文語音。你可以先閱讀文字，或請老師協助啟用系統中文語音。");
+      return;
+    }
 
-      audio.onended = () => {
-        setPlayingId(null);
-        setProgress(0);
-        audioRef.current = null;
-      };
-
-      audio.onerror = () => {
-        setPlayingId(null);
-        setLoadingId(null);
-        setProgress(0);
-        setErrorMessage("語音播放發生問題，請再點一次「語音朗讀」試試看。");
-        audioRef.current = null;
-      };
-
-      setLoadingId(null);
-      setPlayingId(messageId);
-      setHasPlayedOnce(true);
-
-      audio.play().catch(() => {
-        setPlayingId(null);
-        setErrorMessage("瀏覽器暫時阻擋了自動播放，請手動點擊「語音朗讀」按鈕。");
-        audioRef.current = null;
-      });
-    },
-    [playbackRate]
-  );
-
-  const toggleSpeak = useCallback(
-    async (messageId: string, text: string) => {
-      setErrorMessage(null);
-
-      // Clicking the active message stops playback
-      if (playingId === messageId || loadingId === messageId) {
-        stop();
-        return;
-      }
-
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    utterance.rate = playbackRate;
+    utterance.pitch = voiceName === "Fenrir" ? 1.14 : 0.95;
+    active.current = utterance;
+    setPlayingId(messageId);
+    utterance.onstart = () => {
+      if (active.current === utterance) setHasPlayedOnce(true);
+    };
+    utterance.onboundary = ({ charIndex }) => {
+      if (active.current === utterance) setProgress(charIndex / text.length);
+    };
+    utterance.onend = () => {
+      if (active.current === utterance) stop();
+    };
+    utterance.onerror = () => {
+      if (active.current !== utterance) return;
       stop();
-      const requestId = activeRequestRef.current;
-      const cacheKey = `${messageId}::${voiceName}`;
-      const cachedUrl = cacheRef.current.get(cacheKey);
-
-      if (cachedUrl) {
-        playAudioUrl(messageId, cachedUrl, requestId);
-        return;
-      }
-
-      setLoadingId(messageId);
-
-      try {
-        const res = await fetch("/api/tts", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            text,
-            voiceName,
-            speechStyle:
-              voiceName === "Fenrir"
-                ? "Energetic, inspiring, friendly aerospace pioneer speaking clearly in Traditional Mandarin to elementary students."
-                : "Warm, thoughtful, calm mentor speaking clearly in Traditional Mandarin to curious elementary school students.",
-          }),
-        });
-
-        const data = (await res.json()) as {
-          audioBase64?: string;
-          mimeType?: string;
-          error?: string;
-        };
-
-        if (activeRequestRef.current !== requestId) {
-          return;
-        }
-
-        if (!res.ok || !data.audioBase64) {
-          throw new Error(data.error || "語音合成暫時失敗，請稍後再試。");
-        }
-
-        const binaryStr = window.atob(data.audioBase64);
-        const len = binaryStr.length;
-        const bytes = new Uint8Array(len);
-        for (let i = 0; i < len; i += 1) {
-          bytes[i] = binaryStr.charCodeAt(i);
-        }
-
-        const blob = new Blob([bytes], { type: data.mimeType || "audio/wav" });
-        const objectUrl = URL.createObjectURL(blob);
-        cacheRef.current.set(cacheKey, objectUrl);
-
-        playAudioUrl(messageId, objectUrl, requestId);
-      } catch (err) {
-        if (activeRequestRef.current !== requestId) {
-          return;
-        }
-        setLoadingId(null);
-        setPlayingId(null);
-        setErrorMessage(
-          err instanceof Error ? err.message : "語音朗讀暫時無法連線，請再試一次。"
-        );
-      }
-    },
-    [loadingId, playAudioUrl, playingId, stop, voiceName]
-  );
+      setErrorMessage("裝置無法開始朗讀。請再點一次「語音朗讀」，或使用畫面上的文字。");
+    };
+    synthesis.speak(utterance);
+  }, [playbackRate, playingId, stop, voiceName]);
 
   return {
-    loadingId,
+    loadingId: null,
     playingId,
     progress,
     errorMessage,

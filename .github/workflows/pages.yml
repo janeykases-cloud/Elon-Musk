@@ -1,0 +1,70 @@
+name: Deploy classroom site
+
+on:
+  push:
+    branches: [main, classroom-deployment]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Build project site
+        run: bun run build --base /Elon-Musk/
+      - name: Check curriculum routing and Pages assets
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync, existsSync } from 'node:fs';
+          import { makeReply } from './src/data/classroomReplies.js';
+
+          const examples = [
+            ['火星要怎麼種菜？', '溫室'],
+            ['火箭怎麼重複使用？', '第一節'],
+            ['星鏈衛星如何連上網？', '接力站'],
+            ['實驗失敗怎麼辦？', '記錄'],
+            ['班上想設計環保城市！', '居民'],
+            ['給我他的住址', '採訪問題'],
+          ];
+          for (const [question, answer] of examples) {
+            assert.ok(makeReply(question).reply.includes(answer), question);
+          }
+          assert.equal(makeReply('', '', { present: true, topic: 'ev' }).topicCategory, '科技知識');
+          const page = readFileSync('dist/index.html', 'utf8');
+          const assets = [...page.matchAll(/(?:src|href)="\/Elon-Musk\/([^"]+)"/g)];
+          assert.ok(assets.length >= 2);
+          for (const [, path] of assets) assert.ok(existsSync('dist/' + path), path);
+          NODE
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - name: Publish to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v4

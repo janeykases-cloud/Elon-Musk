@@ -7,7 +7,9 @@ import { MissionGuideView } from "./components/MissionGuideView";
 import { MuskProfileSidebar } from "./components/MuskProfileSidebar";
 import { ResetConfirmModal } from "./components/ResetConfirmModal";
 import { TopBar } from "./components/TopBar";
+import { classifyImageOnDevice } from "./classroomMedia";
 import { INITIAL_GREETING_MESSAGE } from "./data/curriculum";
+import { makeReply } from "./data/classroomReplies";
 import { useSpeechPlayer } from "./hooks/useSpeechPlayer";
 import type {
   ActiveView,
@@ -116,7 +118,7 @@ export default function App() {
     const headerLines = [
       "========================================",
       "名人跨時空對話 APP — 國小歷史／社會領域採訪成果",
-      "受訪名人：伊隆・馬斯克（Elon Reeve Musk）",
+      "模擬受訪名人：伊隆・馬斯克（Elon Reeve Musk）",
       `採訪日期：${today}`,
       studentName.trim() ? `小小記者：${studentName.trim()}` : "",
       "========================================",
@@ -156,12 +158,9 @@ export default function App() {
       setLastAttempt({ text: cleanText, image });
       setIsSending(true);
 
-      const historyPayload = messages
-        .filter((m) => !m.isGreeting)
-        .map((m) => ({
-          role: m.role,
-          text: m.text,
-        }));
+      const previousQuestion = messages
+        .filter((message) => message.role === "student")
+        .at(options?.isRetry ? -2 : -1)?.text;
 
       if (!options?.isRetry) {
         const studentMsg: InterviewMessage = {
@@ -175,41 +174,22 @@ export default function App() {
       }
 
       try {
-        const response = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            message: cleanText,
-            history: historyPayload,
-            image: image
-              ? {
-                  mimeType: image.mimeType,
-                  data: image.base64,
-                }
-              : undefined,
-          }),
-        });
-
-        const data = (await response.json()) as {
-          reply?: string;
-          topicCategory?: TopicCategory;
-          followUpSuggestions?: string[];
-          error?: string;
-        };
-
-        if (!response.ok || !data.reply) {
-          throw new Error(data.error || "跨時空訊號暫時不穩定，請再試一次。");
+        if (cleanText.length > 1000) {
+          throw new Error("請把提問縮短到 1,000 字以內。");
         }
+        const imageTopic = image ? await classifyImageOnDevice(image.dataUrl) : "";
+        const data = makeReply(cleanText, previousQuestion, {
+          present: Boolean(image),
+          topic: imageTopic,
+        }) as { reply: string; topicCategory: TopicCategory; followUpSuggestions: string[] };
 
         const muskMsg: InterviewMessage = {
           id: `musk-${Date.now()}`,
           role: "musk",
           text: data.reply,
           timestamp: formatNowTime(),
-          topicCategory: data.topicCategory ?? "夢想與理念",
-          followUpSuggestions: Array.isArray(data.followUpSuggestions)
-            ? data.followUpSuggestions
-            : [],
+          topicCategory: data.topicCategory,
+          followUpSuggestions: data.followUpSuggestions,
         };
 
         setMessages((prev) => [...prev, muskMsg]);
@@ -272,6 +252,7 @@ export default function App() {
     speech.clearCache();
     setMessages([INITIAL_GREETING_MESSAGE]);
     setReflection("");
+    setStudentName("");
     setChatError(null);
     setLastAttempt(null);
     setHasExported(false);
@@ -345,7 +326,7 @@ export default function App() {
       </main>
 
       <footer className="border-t border-[#142038] py-4 text-center text-xs text-slate-500">
-        名人跨時空對話 APP · 國小歷史／社會領域教學互動工具
+        名人跨時空對話 APP · 國小社會領域教學互動工具 · 模擬訪談
       </footer>
 
       <ClassroomSettingsModal

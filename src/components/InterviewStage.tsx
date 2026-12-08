@@ -13,6 +13,7 @@ import {
   Volume2,
   X,
 } from "lucide-react";
+import { transcribeOnDevice } from "../classroomMedia";
 import { STARTER_PROMPTS, TOPIC_CATEGORIES } from "../data/curriculum";
 import type { AttachedImage, FontScale, InterviewMessage, TopicCategory } from "../types";
 
@@ -68,7 +69,8 @@ export function InterviewStage({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
+  const recordingStreamRef = useRef<MediaStream | null>(null);
+  const mounted = useRef(false);
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -76,13 +78,16 @@ export function InterviewStage({
   }, [messages.length, isSending]);
 
   useEffect(() => {
+    mounted.current = true;
     return () => {
-      if (timerRef.current) {
-        window.clearInterval(timerRef.current);
+      mounted.current = false;
+      if (timerRef.current) window.clearInterval(timerRef.current);
+      const recorder = mediaRecorderRef.current;
+      if (recorder && recorder.state !== "inactive") {
+        recorder.onstop = null;
+        recorder.stop();
       }
-      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-        mediaRecorderRef.current.stop();
-      }
+      recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
     };
   }, []);
 
@@ -165,13 +170,18 @@ export function InterviewStage({
       return;
     }
 
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setInputNotice("目前的瀏覽器不支援麥克風錄音，請直接打字提問。");
       return;
     }
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mounted.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      recordingStreamRef.current = stream;
       const preferredMime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
         ? "audio/webm;codecs=opus"
         : MediaRecorder.isTypeSupported("audio/webm")
@@ -182,59 +192,36 @@ export function InterviewStage({
         ? new MediaRecorder(stream, { mimeType: preferredMime })
         : new MediaRecorder(stream);
 
-      audioChunksRef.current = [];
+      const audioChunks: Blob[] = [];
       mediaRecorderRef.current = recorder;
 
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) {
-          audioChunksRef.current.push(event.data);
+          audioChunks.push(event.data);
         }
       };
 
       recorder.onstop = async () => {
         stream.getTracks().forEach((track) => track.stop());
-        const blob = new Blob(audioChunksRef.current, {
+        const blob = new Blob(audioChunks, {
           type: recorder.mimeType || "audio/webm",
         });
 
         if (blob.size < 400) {
-          setInputNotice("錄音時間太短了，請按住說出完整問題後再結束喔！");
+          setInputNotice("錄音時間太短了，請說出完整問題後再按停止。");
           return;
         }
 
         setIsTranscribing(true);
         try {
-          const base64 = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-              const res = typeof reader.result === "string" ? reader.result : "";
-              resolve(res.includes(",") ? res.split(",")[1] : "");
-            };
-            reader.onerror = () => reject(new Error("讀取錄音失敗"));
-            reader.readAsDataURL(blob);
-          });
-
-          const response = await fetch("/api/transcribe", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              audioBase64: base64,
-              mimeType: recorder.mimeType || "audio/webm",
-            }),
-          });
-          const data = (await response.json()) as { transcript?: string; error?: string };
-          if (!response.ok || !data.transcript) {
-            throw new Error(data.error || "無法辨識語音內容，請再試一次。");
-          }
-
-          setDraft((prev) => (prev ? `${prev} ${data.transcript}` : data.transcript ?? ""));
+          const transcript = await transcribeOnDevice(blob);
+          if (!mounted.current) return;
+          setDraft((previous) => (previous ? `${previous} ${transcript}` : transcript).slice(0, 1000));
           textareaRef.current?.focus();
-        } catch (err) {
-          setInputNotice(
-            err instanceof Error ? err.message : "語音轉文字失敗，請再試一次或改用打字。"
-          );
+        } catch {
+          if (mounted.current) setInputNotice("裝置端語音辨識暫時無法完成，請再試一次或直接打字。");
         } finally {
-          setIsTranscribing(false);
+          if (mounted.current) setIsTranscribing(false);
         }
       };
 
@@ -251,6 +238,7 @@ export function InterviewStage({
         });
       }, 1000);
     } catch {
+      recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
       setInputNotice("無法開啟麥克風權限，請在瀏覽器允許麥克風，或直接輸入文字提問。");
     }
   };
@@ -265,7 +253,7 @@ export function InterviewStage({
           <div>
             <h2 className="text-base font-semibold text-slate-100">跨時空專訪室</h2>
             <p className="mt-0.5 text-xs text-slate-400">
-              國小歷史／社會領域 · 一問一答與語音朗讀互動
+              模擬訪談 · 四大主題與語音互動
             </p>
           </div>
 
@@ -557,7 +545,7 @@ export function InterviewStage({
                 <p className="truncate text-sm font-medium text-slate-100">
                   {attachedImage.fileName}
                 </p>
-                <p className="text-xs text-slate-400">圖片僅用於本次提問分析，不會儲存或公開</p>
+                <p className="text-xs text-slate-400">附圖會留在這個分頁</p>
               </div>
             </div>
             <button
@@ -584,7 +572,7 @@ export function InterviewStage({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isSending || isRecording}
-              title="上傳火箭設計圖或課堂照片"
+              title="附上你自己的科技設計圖"
               className="inline-flex min-h-[46px] items-center gap-2 whitespace-nowrap rounded-xl border border-[#243759] bg-[#111C33] px-3.5 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-sky-400/60 hover:text-sky-200 disabled:opacity-50"
             >
               <ImagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -605,7 +593,7 @@ export function InterviewStage({
               {isTranscribing ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
-                  <span>辨識中</span>
+                  <span>裝置端辨識中</span>
                 </>
               ) : isRecording ? (
                 <>
@@ -629,6 +617,7 @@ export function InterviewStage({
               id="student-question-input"
               ref={textareaRef}
               rows={2}
+              maxLength={1000}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
@@ -655,7 +644,7 @@ export function InterviewStage({
 
         <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-400">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
-          <span>課堂隱私守護：學生上傳的圖片與語音僅供當次分析，不會儲存或公開。</span>
+          <span>提問、錄音與圖片均在裝置上處理。第一次語音或圖片辨識會下載模型，可能需要稍等。</span>
         </p>
       </form>
     </div>
