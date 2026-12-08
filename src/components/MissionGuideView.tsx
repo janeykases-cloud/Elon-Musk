@@ -122,9 +122,15 @@ export function MissionGuideView({
               <h2 className="text-lg font-bold text-slate-100">教學安全與隱私防護</h2>
             </div>
             <ul className="mt-4 space-y-3 text-sm leading-relaxed text-slate-300">
-              <li>所有回覆皆溫和正向，符合中小學教育倫理與課堂引導原則。</li>
-              <li>若提問涉及個人隱私或無關八卦，馬斯克會以幽默友善的方式將焦點拉回科技與夢想。</li>
+              <li>回覆來自本課的四大主題知識庫。這是教學模擬訪談，可把答案和資料來源一起查證。</li>
+              <li>遇到課程範圍外的問題，系統會引導你重新聚焦。</li>
               <li>提問、畫作與錄音留在你使用的裝置。辨識前可能需要下載模型，文字提問可以直接使用。</li>
+            </ul>
+            <p className="mt-4 text-sm text-slate-300">查證資料</p>
+            <ul className="mt-2 space-y-1.5 text-sm">
+              <li><a className="text-sky-300 underline" href="https://science.nasa.gov/mars/facts/" target="_blank" rel="noreferrer">NASA 火星資料</a></li>
+              <li><a className="text-sky-300 underline" href="https://www.spacex.com/vehicles/falcon-9/" target="_blank" rel="noreferrer">SpaceX 獵鷹九號</a></li>
+              <li><a className="text-sky-300 underline" href="https://www.epa.gov/greenvehicles/electric-vehicle-myths" target="_blank" rel="noreferrer">美國環保署電動車資料</a></li>
             </ul>
           </div>
         </div>

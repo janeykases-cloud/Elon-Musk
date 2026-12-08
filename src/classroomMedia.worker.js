@@ -44,8 +44,8 @@ self.onmessage = async ({ data }) => {
     if (data.kind === "speech") {
       const recognizer = await getModel(
         "automatic-speech-recognition",
-        "onnx-community/whisper-tiny-ONNX",
-        "q4",
+        "Xenova/whisper-tiny",
+        "q8",
       );
       const result = await recognizer(data.input, { language: "zh", task: "transcribe" });
       self.postMessage({ id: data.id, result: result.text.trim() });
